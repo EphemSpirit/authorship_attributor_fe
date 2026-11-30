@@ -18,7 +18,7 @@ const KnownDocumentForm = () => {
           multiple
           required
           disabled={pending}
-          className="rounded-lg border border-black px-3 py-2 font-normal file:mr-4 file:cursor-pointer file:rounded-lg file:border-0 file:bg-red-800 file:px-3 file:py-1 file:font-bold file:text-white hover:file:bg-red-900"
+          className="rounded-lg border border-black px-3 py-2 font-normal file:mr-4 file:cursor-pointer file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-1 file:font-bold file:text-red-800 hover:file:bg-red-50"
         />
       </label>
 
@@ -30,7 +30,7 @@ const KnownDocumentForm = () => {
           required
           disabled={pending}
           placeholder="Jane Austen, Charlotte Brontë"
-          className="rounded-lg border border-black px-3 py-2 font-normal"
+          className="rounded-lg border border-black px-3 py-2 font-normal text-white"
         />
         <span className="text-sm font-normal">Separate multiple authors with commas.</span>
       </label>

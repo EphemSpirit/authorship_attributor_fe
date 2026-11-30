@@ -9,8 +9,6 @@ export type UploadFormState = {
 
 const GENERIC_ERROR = "Something went wrong. Please try again."
 
-// FastAPI errors look like { detail: "message" } for HTTPException, or
-// { detail: [{ msg: "..." }, ...] } for request validation errors.
 const getErrorMessage = async (res: Response): Promise<string> => {
   try {
     const { detail } = await res.json()
