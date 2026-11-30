@@ -23,6 +23,24 @@ const getErrorMessage = async (res: Response): Promise<string> => {
   return GENERIC_ERROR
 }
 
+type UploadKnownResponse = {
+  uploaded: unknown[]
+  failed: { filename: string; detail: string }[]
+  message?: string | null
+}
+
+// Returns null when the body isn't an UploadKnownResponse (e.g. a FastAPI validation error).
+// Reads a clone so getErrorMessage can still read the original body.
+const parseUploadResponse = async (res: Response): Promise<UploadKnownResponse | null> => {
+  try {
+    const data = await res.clone().json()
+    if (Array.isArray(data?.uploaded) && Array.isArray(data?.failed)) return data
+  } catch {
+    // Non-JSON or empty body.
+  }
+  return null
+}
+
 export const uploadKnownDocuments = async (
   _prevState: UploadFormState,
   formData: FormData
@@ -41,20 +59,33 @@ export const uploadKnownDocuments = async (
   for (const name of authorNames) query.append("author_names", name)
   const url = `${process.env.FASTAPI_URL}/documents/upload-known?${query}`
 
-  // The endpoint accepts one file per request. Upload sequentially so concurrent
-  // requests don't race to create the same new author.
-  for (const file of files) {
-    const body = new FormData()
-    body.append("file", file)
+  // The endpoint takes the whole batch in one request, as repeated "files" fields.
+  const body = new FormData()
+  for (const file of files) body.append("files", file)
 
-    try {
-      const res = await fetch(url, { method: "POST", body })
-      if (!res.ok) return { error: await getErrorMessage(res) }
-    } catch {
-      return { error: GENERIC_ERROR }
-    }
+  let res: Response
+  try {
+    res = await fetch(url, { method: "POST", body })
+  } catch {
+    return { error: GENERIC_ERROR }
   }
 
-  revalidatePath("/authors")
+  // 200 = at least one file stored, 422 = every file failed. Both use the
+  // UploadKnownResponse shape; a 422 can also be a plain FastAPI validation error.
+  const result = await parseUploadResponse(res)
+  if (!result) return { error: res.ok ? GENERIC_ERROR : await getErrorMessage(res) }
+
+  if (result.uploaded.length) revalidatePath("/authors")
+
+  if (result.failed.length) {
+    const failures = result.failed.map((f) => `${f.filename}: ${f.detail}`).join("; ")
+    const saved = result.uploaded.length
+      ? ` The other ${result.uploaded.length} ${result.uploaded.length === 1 ? "file was" : "files were"} saved.`
+      : ""
+    return { error: `Some files could not be uploaded. ${failures}.${saved}` }
+  }
+
+  if (!res.ok) return { error: result.message || GENERIC_ERROR }
+
   redirect("/authors")
 }
